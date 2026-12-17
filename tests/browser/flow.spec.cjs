@@ -1,0 +1,37 @@
+const {test,expect}=require('@playwright/test');
+test('Ingreso móvil, OCR offline, persistencia y reenvío sin duplicar',async({page,context})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/');
+ await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('browser-test-123');
+ await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Hola, Administrador.'})).toBeVisible();
+ const z=await page.evaluate(async()=>{const post=async(path,body)=>(await fetch('/api'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bodega':'1'},body:JSON.stringify(body)})).json();await post('/admin/catalog',{csv:'sku,descripcion\nABC-123,Filtro de prueba'});return post('/admin/zones',{name:'Área prueba','rows':2,'cols':3})});
+ await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+ await page.getByRole('button',{name:'Preparar OCR sin conexión'}).click();
+ await expect(page.locator('#ocr-state')).toContainText('Lector preparado',{timeout:110000});
+ await page.getByRole('button',{name:/Área prueba/}).click();
+ await page.getByRole('button',{name:'A1 Sin registros'}).click();
+ await context.setOffline(true);
+ // Imagen sintética con texto grande: valida motor OCR local, no precisión en cajas reales.
+ const buffer=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=900;c.height=220;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,900,220);x.fillStyle='black';x.font='bold 90px Arial';x.fillText('ABC-123',40,140);return c.toDataURL().split(',')[1]});
+ await page.locator('#photo').setInputFiles({name:'sku.png',mimeType:'image/png',buffer:Buffer.from(buffer,'base64')});
+ await expect(page.locator('#sku')).toHaveValue('ABC-123',{timeout:60000});
+ await expect(page.locator('#product-result')).toContainText('Filtro de prueba');
+ await page.locator('[name=quantity]').fill('7');await page.locator('#confirmed').check();
+ await page.getByRole('button',{name:'Confirmar y guardar'}).click();
+ await expect(page.locator('#connection')).toContainText('1 pendientes');
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Hola, Administrador.'})).toBeVisible();
+ await page.getByRole('button',{name:'Pendientes (1)'}).click();
+ await expect(page.getByText('ABC-123 · 7 un.')).toBeVisible();
+ await context.setOffline(false);
+ await page.getByRole('button',{name:'Sincronizar ahora'}).click();
+ await expect(page.getByText('No hay registros pendientes.')).toBeVisible();
+ await page.getByRole('button',{name:'Sincronizar ahora'}).click();
+ const data=await page.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));
+ expect(data.records).toHaveLength(1);expect(data.records[0].quantity).toBe(7);expect(data.records[0].method).toBe('ocr');
+ await page.getByRole('button',{name:'Administración',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'La bodega, a la vista.'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});

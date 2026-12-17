@@ -1,0 +1,11 @@
+.env
+data/
+secrets/
+node_modules/
+__pycache__/
+.pytest_cache/
+web/vendor/
+web/ocr-assets.json
+.venv/
+test-results/
+playwright-report/

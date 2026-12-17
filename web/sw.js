@@ -1,0 +1,5 @@
+const SHELL='bodega-shell-v1',OCR='bodega-ocr-v1';
+const FILES=['/','/index.html','/style.css','/app.js','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/vendor/tesseract.min.js'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES))));
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{const url=new URL(e.request.url);if(url.origin!==self.location.origin||url.pathname.startsWith('/api/')||e.request.method!=='GET')return;if(url.pathname.startsWith('/vendor/')){e.respondWith((async()=>{const cached=await caches.match(e.request);if(cached)return cached;const r=await fetch(e.request);if(r.ok){const c=await caches.open(OCR);await c.put(e.request,r.clone())}return r})());return}e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&FILES.includes(url.pathname)){const c=await caches.open(SHELL);await c.put(e.request,r.clone())}return r}catch(err){const cached=await caches.match(e.request);if(cached)return cached;if(e.request.mode==='navigate')return caches.match('/');throw err}})())});

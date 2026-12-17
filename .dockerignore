@@ -1,0 +1,12 @@
+node_modules
+web/vendor
+web/ocr-assets.json
+data
+secrets
+.env
+.git
+__pycache__
+.pytest_cache
+test-results
+.venv
+backups

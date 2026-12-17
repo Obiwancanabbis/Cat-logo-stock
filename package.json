@@ -1,0 +1,1 @@
+{"name":"bodega-clara","version":"1.0.0","private":true,"scripts":{"assets":"node scripts/assets.cjs"},"dependencies":{"tesseract.js":"6.0.1","@tesseract.js-data/eng":"1.0.0"},"devDependencies":{"@playwright/test":"1.51.1"}}
